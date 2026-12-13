@@ -1,13 +1,15 @@
-[README.md](https://github.com/user-attachments/files/36291786/README.md)
+[README.md](https://github.com/user-attachments/files/36292573/README.md)
 # Clínica Odontológica Automation – Proyecto Final Integrador
 
 Sistema agéntico en **n8n** para una clínica odontológica, armado con el patrón **Manager-Worker**. Atiende a los pacientes por chat y por webhook, y resuelve dos cosas: la **gestión de turnos** (pedir, reprogramar y cancelar) y las **consultas generales** sobre la clínica (horarios, obras sociales, tratamientos, preparación para la consulta). El sistema **no da diagnósticos ni recetas**: esos casos los deriva siempre a un profesional.
 
 ## Demo en video
 
-▶️ [Ver demo: FlujoN8NOdontolog.mp4](FlujoN8NOdontolog.mp4)
+▶️ **[Ver la demo en YouTube](https://youtu.be/YzWq8V_f6ek)** (6:52)
 
-La consigna pedía un video de 3 minutos como máximo, pero la demo dura un poco menos de 7. No encontré la forma de mostrar todo el flujo en 3 minutos y, al mismo tiempo, explicar el registro de un paciente nuevo, la gestión de un turno y las consultas con el manual de la clínica, sin saltear partes que considero importantes para entender cómo funciona. Preferí que se vea el recorrido completo, con el lienzo general y los acercamientos a cada parte.
+También dejé una copia del video en este repositorio (`FlujoN8NOdontolog.mp4`), que se puede descargar.
+
+La consigna pedía un video de 3 minutos como máximo, pero la demo dura 6 minutos y 52 segundos. No encontré la forma de mostrar todo el flujo en 3 minutos y, al mismo tiempo, explicar el registro de un paciente nuevo, la gestión de un turno y las consultas con el manual de la clínica, sin saltear partes que considero importantes para entender cómo funciona. Preferí que se vea el recorrido completo, con el lienzo general y los acercamientos a cada parte.
 
 ## Qué subí a este repositorio
 

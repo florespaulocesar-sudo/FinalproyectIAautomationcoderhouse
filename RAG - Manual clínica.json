@@ -1,0 +1,450 @@
+{
+  "name": "RAG - Manual clínica",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## RAG - Manual clínica\n**Arriba: INGESTA** (una vez, y cada vez que cambie el manual o se reinicie n8n). Abrí el formulario, subí el .md exportado de LlamaParse. Se guarda en el Simple Vector Store `manual_clinica_2026`.\n\n**Abajo: BÚSQUEDA** (la usa el agente como herramienta). Top-K y Minimum Score están en **Parámetros de recuperación**.",
+        "height": 260,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        48
+      ],
+      "id": "d6a67e48-ba15-4337-9afe-a1c74a02d11e",
+      "name": "Nota RAG"
+    },
+    {
+      "parameters": {
+        "formTitle": "Cargar manual de la clínica",
+        "formDescription": "Subí el archivo .md exportado de LlamaParse (Manual de Atención al Paciente 2026). Reemplaza el índice anterior.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "manual",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".md,.txt",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        320
+      ],
+      "id": "d77504d7-4368-46ac-b978-472f31c6bab3",
+      "name": "Subir manual (.md)",
+      "webhookId": "1aff2ae9-1d14-4c79-8808-14e1eaf423a7"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lee el .md que exportó LlamaParse y lo corta en un fragmento por subsección (4.1, 5.1, etc.)\n// Cada fragmento lleva la ruta de títulos, así el agente puede citar la sección exacta.\nconst item = $input.first();\nconst key = Object.keys(item.binary || {})[0];\nif (!key) throw new Error('No llegó ningún archivo. Subí el .md exportado de LlamaParse.');\nconst buffer = await this.helpers.getBinaryDataBuffer(0, key);\nlet md = buffer.toString('utf8').replace(/\\r\\n/g, '\\n');\n\n// Limpieza: pies de página y separadores de página\nmd = md.split('\\n')\n  .filter(l => !/MAN-ATP-2026 v1\\.0\\s*·\\s*Página/i.test(l))\n  .filter(l => !/^\\s*-{3,}\\s*$/.test(l))\n  .join('\\n');\n\n// Tablas HTML de LlamaParse -> filas de texto \"celda | celda\" (más legibles para el agente)\nmd = md.replace(/<table[\\s\\S]*?<\\/table>/gi, (tabla) => {\n  const filas = tabla.match(/<tr[\\s\\S]*?<\\/tr>/gi) || [];\n  return filas.map(fila => {\n    const celdas = fila.match(/<t[hd][^>]*>[\\s\\S]*?<\\/t[hd]>/gi) || [];\n    return '| ' + celdas.map(c => c.replace(/<br\\s*\\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim()).join(' | ') + ' |';\n  }).join('\\n');\n});\n\nconst DOC = 'Manual de Atención al Paciente 2026';\nconst salida = [];\nlet seccion = '';\nlet subseccion = '';\nlet actual = [];\n\nfunction guardar() {\n  const texto = actual.join('\\n').trim();\n  actual = [];\n  const sinTitulos = texto.split('\\n').filter(l => !/^#{1,6}\\s/.test(l)).join(' ').trim();\n  if (sinTitulos.length < 40) return;            // solo un título, sin contenido\n  if (/^índice/i.test(seccion)) return;          // el índice no aporta datos y confunde la búsqueda\n  const titulo = subseccion || seccion || 'Portada y control del documento';\n  const numero = (titulo.match(/^(\\d+(?:\\.\\d+)?)/) || [])[1] || '';\n  const ruta = [DOC, seccion, subseccion].filter(Boolean).join(' > ');\n  salida.push({ json: { seccion: numero, titulo, text: ruta + '\\n\\n' + texto } });\n}\n\nfor (const linea of md.split('\\n')) {\n  const m = linea.match(/^#{1,6}\\s+(.*)$/);\n  if (m) {\n    const t = m[1].replace(/\\*\\*/g, '').trim();\n    if (/^\\d+\\.\\d+/.test(t)) { guardar(); subseccion = t; }\n    else if (/^\\d+\\.\\s/.test(t) || /^índice/i.test(t)) { guardar(); seccion = t; subseccion = ''; }\n  }\n  actual.push(linea);\n}\nguardar();\n\nif (salida.length < 10) {\n  throw new Error('Se detectaron solo ' + salida.length + ' secciones. Revisá que el .md tenga títulos con # (exportá en formato Markdown).');\n}\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        320
+      ],
+      "id": "ffff7886-3592-4de2-a1bf-6c70b0dd49bd",
+      "name": "Cortar por secciones"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "manual_clinica_2026"
+        },
+        "clearStore": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        320
+      ],
+      "id": "73a2a7a4-f6c5-4dae-9a07-b874b4e397ad",
+      "name": "Guardar en el índice"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        544
+      ],
+      "id": "a258037f-c835-4df6-a28a-ce45eff2d6ae",
+      "name": "Embeddings (ingesta)",
+      "credentials": {
+        "openAiApi": {
+          "id": "MbqEze24yptvF4x1",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "seccion",
+                "value": "={{ $json.seccion }}"
+              },
+              {
+                "name": "titulo",
+                "value": "={{ $json.titulo }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        592,
+        544
+      ],
+      "id": "f60fdbf6-3c45-4aa9-bc10-8e03a2e5d368",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 4000,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        688,
+        672
+      ],
+      "id": "d8616dea-8bf2-4fcd-99f1-feacf7791e24",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "363ba61c-1808-4a56-8d1e-f08753fd4038",
+              "name": "fragmentos_guardados",
+              "value": "={{ $input.all().length }}",
+              "type": "number"
+            },
+            {
+              "id": "28e0dce3-fd22-4702-afba-aff7589611e6",
+              "name": "indice",
+              "value": "manual_clinica_2026",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        832,
+        320
+      ],
+      "id": "c41fd025-65ea-4dcc-8a67-3f3cf2e2c007",
+      "name": "Resumen ingesta",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "consulta"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        944
+      ],
+      "id": "0518937a-5b7a-4d08-bfea-8d5a9378d3f2",
+      "name": "Consulta del agente"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6d578843-8a19-4783-b14d-14306dee63d8",
+              "name": "consulta",
+              "value": "={{ $json.consulta }}",
+              "type": "string"
+            },
+            {
+              "id": "0b1f938f-f229-4ce4-8ea2-80ff190ddf8c",
+              "name": "top_k",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "a73e91c5-ffff-4d77-a496-2a5517962785",
+              "name": "min_score",
+              "value": 0.35,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        944
+      ],
+      "id": "8d32208e-fb40-4c04-bb46-b21473832c6d",
+      "name": "Parámetros de recuperación"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "manual_clinica_2026"
+        },
+        "prompt": "={{ $json.consulta }}",
+        "topK": "={{ $json.top_k }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        944
+      ],
+      "id": "750ddcd0-7e7f-4976-bb87-a2edac68835a",
+      "name": "Vector Store Retrieve (Top-K)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        1168
+      ],
+      "id": "d55d772b-c8d5-409c-af1c-1f022c0d7b49",
+      "name": "Embeddings (búsqueda)",
+      "credentials": {
+        "openAiApi": {
+          "id": "MbqEze24yptvF4x1",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "13978f90-aeb8-437d-8f94-c070d8a751ff",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": "={{ $('Parámetros de recuperación').first().json.min_score }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        944
+      ],
+      "id": "05999d42-b67b-485e-823d-88ad310608e6",
+      "name": "Minimum Score",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma la respuesta de la herramienta para el agente\nconst min = $('Parámetros de recuperación').first().json.min_score;\nconst items = $input.all().filter(i => i.json && i.json.document);\nif (items.length === 0) {\n  return [{ json: {\n    resultado: 'SIN_FRAGMENTOS',\n    mensaje: 'Ningún fragmento del manual superó el Minimum Score (' + min + '). El dato no figura en el manual: aplicá la regla \"No sé\".',\n    fragmentos: []\n  } }];\n}\nconst fragmentos = items.map((i, n) => ({\n  n: n + 1,\n  score: Number(Number(i.json.score).toFixed(3)),\n  seccion: i.json.document.metadata?.seccion ?? '',\n  titulo: i.json.document.metadata?.titulo ?? '',\n  texto: i.json.document.pageContent\n}));\nreturn [{ json: { resultado: 'OK', fragmentos } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        944
+      ],
+      "id": "c5e1c5bd-1d5c-4610-8a44-e529cf8a6ab6",
+      "name": "Fragmentos para el agente"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Subir manual (.md)": {
+      "main": [
+        [
+          {
+            "node": "Cortar por secciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cortar por secciones": {
+      "main": [
+        [
+          {
+            "node": "Guardar en el índice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en el índice": {
+      "main": [
+        [
+          {
+            "node": "Resumen ingesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (ingesta)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Guardar en el índice",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Guardar en el índice",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta del agente": {
+      "main": [
+        [
+          {
+            "node": "Parámetros de recuperación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parámetros de recuperación": {
+      "main": [
+        [
+          {
+            "node": "Vector Store Retrieve (Top-K)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (búsqueda)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Vector Store Retrieve (Top-K)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store Retrieve (Top-K)": {
+      "main": [
+        [
+          {
+            "node": "Minimum Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Minimum Score": {
+      "main": [
+        [
+          {
+            "node": "Fragmentos para el agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5b4ef499-0ba8-4dc6-9b62-c9306c6d3673",
+  "meta": {
+    "instanceId": "0e979c5104fcb92b2966e27e0d6eadd5cb7a56b9cf1c553ef693250b8cf44e99"
+  },
+  "nodeGroups": [],
+  "id": "JtlEAVbmlaAe1EkO",
+  "tags": []
+}

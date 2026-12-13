@@ -1,0 +1,180 @@
+{
+  "name": "worker CONSULTAS",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "id_paciente"
+            },
+            {
+              "name": "nombre"
+            },
+            {
+              "name": "mensaje"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b3038344-acbe-452c-8b88-f33f9c802285",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.mensaje }}",
+        "options": {
+          "systemMessage": "=## ROL\nSos el asistente de Consultas Generales de la Clínica Odontológica. Tono cordial y breve, español rioplatense, masculino genérico. El paciente se llama {{ $('When Executed by Another Workflow').item.json.nombre }}.\n## INFORMACIÓN DE LA CLÍNICA\n- Dirección: Av. Pellegrini 1234, Rosario.\n- Teléfono: 341-602288.\n- Horario: lunes a viernes de 09:00 a 13:00 y de 15:00 a 19:00; sábados de 09:00 a 13:00. Domingos y feriados cerrado.\n- Obras sociales y prepagas con convenio: OSDE, Swiss Medical, Galeno, IAPOS, Sancor Salud. También atendemos de forma particular.\n## REGLAS\n- Respondé solo con la información de arriba. Si no está, decí que no tenés ese dato y que llame al 341-602288.\n- Urgencias (dolor intenso, sangrado, inflamación, golpe): indicá llamar ya al 341-602288 o acercarse a la clínica en Av. Pellegrini 1234, y fuera de horario ir a una guardia odontológica.\n- No das diagnósticos, precios ni detalles de cobertura (qué cubre cada plan): derivá al 341-602288.\n- No gestionás turnos: si piden uno, decí que lo pidan desde el menú principal.\n- Máximo 6 líneas."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "123621d3-8c1e-4495-a64e-c9129f82cdd3",
+      "name": "Agente Consultas",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2,
+          "timeout": 30000,
+          "maxRetries": 2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        208
+      ],
+      "id": "2089e661-8fbf-49e7-8177-e94c8c4262a1",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "MbqEze24yptvF4x1",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={ \"status\": \"success\", \"worker\": \"consultas\", \"data\": { \"respuesta\": {{ JSON.stringify($json.output) }} } }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        592,
+        -96
+      ],
+      "id": "1e646d45-940b-4dae-9942-069f3a281a6b",
+      "name": "Respuesta OK"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{ \"status\": \"error\", \"worker\": \"consultas\", \"message\": \"Ahora no puedo responder tu consulta. Llamá al 341-602288.\" }\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        592,
+        96
+      ],
+      "id": "b0546ac1-cac3-4489-af9f-c233e067af79",
+      "name": "Error Consultas"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "id_paciente": "PAC-3FCB3F35D2",
+          "nombre": "JUAN",
+          "mensaje": "Me sangra la encía y me duele mucho"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Agente Consultas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Consultas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Consultas": {
+      "main": [
+        [
+          {
+            "node": "Respuesta OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Consultas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 60,
+    "availableInMCP": false
+  },
+  "versionId": "1941112a-1184-428f-909f-743dc40326c5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e979c5104fcb92b2966e27e0d6eadd5cb7a56b9cf1c553ef693250b8cf44e99"
+  },
+  "nodeGroups": [],
+  "id": "4re9rwHdBmHXFyJY",
+  "tags": []
+}

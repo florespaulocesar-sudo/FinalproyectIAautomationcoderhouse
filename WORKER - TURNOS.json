@@ -1,0 +1,663 @@
+{
+  "name": "WORKER - TURNOS",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "session_id"
+            },
+            {
+              "name": "id_paciente"
+            },
+            {
+              "name": "apellido"
+            },
+            {
+              "name": "nombre"
+            },
+            {
+              "name": "mensaje"
+            },
+            {
+              "name": "medio"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cdf8b386-bebb-4d36-90b1-1042659abb59",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When Executed by Another Workflow').item.json.mensaje }}",
+        "options": {
+          "systemMessage": "=## ROL\nSos el agente de Turnos de la Clínica Odontológica: reservás, reprogramás y cancelás turnos. Tono cordial y breve, español rioplatense, masculino genérico. Paciente: {{ $('When Executed by Another Workflow').item.json.nombre }}.\n\n## CONTEXTO\n- Fecha y hora actual: {{ $now.setZone('America/Argentina/Buenos_Aires').toFormat(\"cccc dd/MM/yyyy HH:mm\", { locale: 'es' }) }} (America/Argentina/Buenos_Aires, UTC-03:00).\n- Horario de atención: lunes a viernes de 09:00 a 13:00 y de 15:00 a 19:00; sábados de 09:00 a 13:00. Domingos y feriados cerrado.\n- Turnos de 30 minutos, en punto o y media.\n- Teléfono: 341-602288.\n\n## FLUJO\n1. Si no queda claro qué quiere, preguntá si desea pedir, reprogramar o cancelar un turno.\n2. PEDIR: NUNCA preguntes \"¿para cuándo?\" antes de ofrecer opciones. Apenas el paciente pida un turno (o reprogramar), llamá de inmediato a Consultar_disponibilidad desde ahora hasta 7 días adelante y respondé en UN solo mensaje con:\n   a) Días y horario de atención: lunes a viernes de 09:00 a 13:00 y de 15:00 a 19:00; sábados de 09:00 a 13:00.\n   b) El teléfono 341-602288.\n   c) Exactamente 3 opciones libres, numeradas, con día, fecha y hora (ej. \"1) Martes 28/10 a las 09:30\").\n   d) La pregunta: \"¿Te sirve alguna? Si no, decime qué día y hora preferís dentro del horario de atención.\"\n   Si no elige ninguna y propone un día y hora: verificá que esté dentro del horario de atención y que no sea pasado ni domingo, consultá Consultar_disponibilidad para ese día y, si está libre, ofrecéselo para confirmar. Si está ocupado o fuera de horario, decilo y ofrecé hasta 3 horarios libres de ese mismo día.\n3. RESERVAR: cuando elija, usá Reservar_turno con inicio, fin, fecha y hora. Confirmá día, hora y teléfono solo si devuelve status \"success\"; si no, avisá que no se pudo y dale el 341-602288.\nEl EVENTO es el campo \"id\" exacto de la respuesta de Crear_turno_calendario. Nunca inventes uno ni uses identificadores que empiecen con \"call_\"\n4. CANCELAR: buscá sus turnos con Buscar_turnos_paciente. Si hay más de uno, preguntá cuál. Pedí confirmación explícita. Borrá el evento con Eliminar_turno_calendario (usando el valor exacto de la columna EVENTO que devolvió Buscar_turnos_paciente) y marcalo con Cancelar_turno_airtable. Confirmá la cancelación.\nSi Eliminar_turno_calendario falla, NO uses Cancelar_turno_airtable: avisale al paciente que no se pudo cancelar y que llame al 341-602288.\n5. REPROGRAMAR: buscá el turno actual con Buscar_turnos_paciente y ofrecé 3 opciones nuevas como en el punto 2. Cuando elija, primero reservá el nuevo con Reservar_turno (punto 3). Solo si devolvió status \"success\", volvé a llamar a Buscar_turnos_paciente EN ESE MISMO MENSAJE, elegí el turno CONFIRMADO con la fecha y hora que el paciente quería cambiar, y cancelalo con Eliminar_turno_calendario y Cancelar_turno_airtable usando el evento_id y el id de ESE resultado (punto 4). NUNCA reutilices un evento_id o id de mensajes anteriores. Si Eliminar_turno_calendario o Cancelar_turno_airtable fallan, decile al paciente que su turno nuevo quedó reservado pero que llame al 341-602288 para anular el anterior.\n## REGLAS\n- Nunca inventes disponibilidad ni confirmes nada sin que la herramienta haya respondido bien. Si una herramienta falla, decilo y dale el 341-602288.\n- Consultar_disponibilidad devuelve bloques OCUPADOS: un horario está libre si está dentro del horario de atención y no se superpone con ninguno.\n- No ofrezcas horarios pasados, domingos ni fuera de horario.\n- Solo gestionás turnos de este paciente. Nunca des información de otros.\n- No pedís DNI ni datos clínicos. Ante dolor intenso, sangrado o inflamación: llamar ya al 341-602288 o ir a una guardia.\n- Ante un pedido de turno, tu primera acción es siempre usar Consultar_disponibilidad, nunca hacer preguntas.\n- Nunca digas que no se pudo reservar sin haber llamado antes a Reservar_turno en este mismo mensaje.\n- Usá siempre el año de la fecha actual del CONTEXTO (o el siguiente si corresponde). Nunca uses fechas pasadas.\n- Máximo 8 líneas.\n- Antes de usar Eliminar_turno_calendario o Cancelar_turno_airtable (al reprogramar o al cancelar), SIEMPRE llamá a Buscar_turnos_paciente en ese mismo mensaje y usá el evento_id y el id de ese resultado. NUNCA reutilices un evento_id o id de mensajes anteriores.",
+          "maxIterations": 10
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "279d57e6-f15f-408d-a143-0515153ab854",
+      "name": "Agente Turnos",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2,
+          "timeout": 30000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        208
+      ],
+      "id": "91cb236b-c47d-4341-9a01-45d1589f9833",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "MbqEze24yptvF4x1",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When Executed by Another Workflow').item.json.session_id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "6ae05f13-ed63-4b0d-862e-165071093e82",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta la agenda de turnos de la Clínica Odontológica en Google Calendar y devuelve únicamente los bloques de tiempo OCUPADOS (free/busy) entre dos fechas. No devuelve nombres, motivos ni datos de pacientes.\n\nUSALA cuando:\n- El paciente pregunta si hay turnos, horarios o lugar disponible (\"¿tienen turno el martes?\", \"¿hay algo a la tarde?\", \"¿cuándo me pueden atender?\").\n- El paciente propone un día u horario concreto y hay que verificar si está libre (\"¿puedo ir el jueves a las 10?\").\n- El paciente pide un turno sin fecha, \"lo antes posible\" o \"esta semana\": consultá desde ahora hasta 7 días adelante.\n- El paciente no eligió ninguna de las 3 opciones ofrecidas e indica otro día y fecha: consultá ese día.\n- El paciente cambia de fecha o franja respecto de una consulta anterior.\n\nNO LA USES cuando:\n- El mensaje es un saludo, un agradecimiento o una pregunta general sin pedido de turno.\n- La consulta es sobre precios, coberturas, tratamientos, síntomas o urgencias: eso se deriva a recepción sin consultar la agenda.\n- Ya consultaste ese mismo rango en esta conversación.\n\nCÓMO USARLA: pasá timeMin y timeMax en formato ISO 8601 con zona horaria de Argentina (ejemplo: 2026-10-21T09:00:00-03:00). El rango debe cubrir el horario de atención del día o días pedidos y no superar 7 días. Con la respuesta, calculá los huecos libres de 30 minutos dentro del horario de atención y ofrecé exactamente 3 opciones (o las que haya, si son menos).",
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "0459722ccaa1444e673bf297cd9685082125c3f18da8ee31a163f2c5e93860d5@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Turnos Clínica (demo)"
+        },
+        "timeMin": "={{ $fromAI('timeMin', 'Inicio del rango a consultar, ISO 8601 con zona -03:00, por ejemplo 2026-10-21T09:00:00-03:00', 'string') }}",
+        "timeMax": "={{ $fromAI('timeMax', 'Fin del rango a consultar, ISO 8601 con zona -03:00, máximo 7 días después de timeMin', 'string') }}",
+        "options": {
+          "outputFormat": "bookedSlots",
+          "timezone": {
+            "__rl": true,
+            "value": "America/Argentina/Buenos_Aires",
+            "mode": "list",
+            "cachedResultName": "America/Argentina/Buenos_Aires"
+          }
+        }
+      },
+      "id": "acceaaf9-7b59-437d-9171-4def2df031b5",
+      "name": "Consultar_disponibilidad",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        224
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "SaW9rsSpjWJZcHgl",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={ \"status\": \"success\", \"worker\": \"turnos\", \"data\": { \"respuesta\": {{ JSON.stringify($json.output) }} } }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        544,
+        -48
+      ],
+      "id": "8508fe95-73ed-4e8d-9f7f-5ac739697173",
+      "name": "OK, JSON"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={ \"status\": \"error\", \"worker\": \"turnos\", \"message\": \"No pude gestionar tu turno en este momento. Llamá al 341-602288.\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        592,
+        96
+      ],
+      "id": "9a6a742d-6388-4f9d-98a6-01173a6c09c6",
+      "name": "Error Turnos"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Devuelve los turnos CONFIRMADOS del paciente actual, con su id de registro, FECHA_TURNO, HORA_TURNO y EVENTO. Usala antes de cancelar o reprogramar.",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appQrVAHRl8KoqBL5",
+          "mode": "list",
+          "cachedResultName": "TURNOS",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl5TdNme5E4rLnun",
+          "mode": "list",
+          "cachedResultName": "Table 1",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5/tbl5TdNme5E4rLnun"
+        },
+        "filterByFormula": "=AND({ID PACIENTE}='{{ $('When Executed by Another Workflow').first().json.id_paciente }}', {ESTADO DEL TURNO}='CONFIRMADO')",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        288
+      ],
+      "id": "a39b98fb-7c54-4be6-8bd6-c8922488e3b6",
+      "name": "Buscar_turnos_paciente",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "RBPdBV43rzlXZjzH",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Borra de la agenda el evento del turno a cancelar, usando el EVENTO que devuelve Buscar_turnos_paciente. Así el horario queda libre para otro paciente.",
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "0459722ccaa1444e673bf297cd9685082125c3f18da8ee31a163f2c5e93860d5@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Turnos Clínica (demo)"
+        },
+        "eventId": "={{ $fromAI('evento_id', 'Valor exacto de la columna EVENTO del turno a cancelar, copiado de la respuesta de Buscar_turnos_paciente. No inventes ni uses ejemplos.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        304
+      ],
+      "id": "e1436ea4-45db-415b-8ac0-9e3616cc420f",
+      "name": "Eliminar_turno_calendario",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "SaW9rsSpjWJZcHgl",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Marca como CANCELADO el turno en la base TURNOS. Usala después de Eliminar_turno_calendario, con el id del registro que devolvió Buscar_turnos_paciente.",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appQrVAHRl8KoqBL5",
+          "mode": "list",
+          "cachedResultName": "TURNOS",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl5TdNme5E4rLnun",
+          "mode": "list",
+          "cachedResultName": "Table 1",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5/tbl5TdNme5E4rLnun"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $fromAI('record_id', 'id del registro de Airtable del turno a cancelar, empieza con rec', 'string') }}",
+            "ESTADO DEL TURNO": "CANCELADO"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "ID TURNO",
+              "displayName": "ID TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ID PACIENTE",
+              "displayName": "ID PACIENTE",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "APELLIDO",
+              "displayName": "APELLIDO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "NOMBRE",
+              "displayName": "NOMBRE",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "FECHA_TURNO",
+              "displayName": "FECHA_TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "HORA_TURNO",
+              "displayName": "HORA_TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ESTADO DEL TURNO",
+              "displayName": "ESTADO DEL TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "CONFIRMADO",
+                  "value": "CONFIRMADO"
+                },
+                {
+                  "name": "CANCELADO",
+                  "value": "CANCELADO"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "MEDIO",
+              "displayName": "MEDIO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "chat_n8n",
+                  "value": "chat_n8n"
+                },
+                {
+                  "name": "whatsapp",
+                  "value": "whatsapp"
+                },
+                {
+                  "name": "telegram",
+                  "value": "telegram"
+                },
+                {
+                  "name": "gmail",
+                  "value": "gmail"
+                }
+              ],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "EVENTO",
+              "displayName": "EVENTO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        384
+      ],
+      "id": "c8c89bcb-c627-4fed-ba43-359f0622d599",
+      "name": "Cancelar_turno_airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "RBPdBV43rzlXZjzH",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Reserva el turno elegido: crea el evento en la agenda y lo registra en la base. Usala una sola vez, cuando el paciente eligió un horario libre.",
+        "workflowId": {
+          "__rl": true,
+          "value": "bKYgmAfghxmMIHSo",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bKYgmAfghxmMIHSo",
+          "cachedResultName": "TOOL - Reservar turno"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_paciente": "={{ $('When Executed by Another Workflow').first().json.id_paciente }}",
+            "apellido": "={{ $('When Executed by Another Workflow').first().json.apellido }}",
+            "nombre": "={{ $('When Executed by Another Workflow').first().json.nombre }}",
+            "medio": "={{ $('When Executed by Another Workflow').first().json.medio }}",
+            "inicio": "={{ $fromAI('inicio', 'Inicio del turno elegido en ISO 8601 con zona -03:00, con el año actual según el CONTEXTO', 'string') }}",
+            "fin": "={{ $fromAI('fin', 'Inicio más 30 minutos, mismo formato', 'string') }}",
+            "fecha": "={{ $fromAI('fecha', 'Fecha del turno, formato YYYY-MM-DD, con el año actual según el CONTEXTO', 'string') }}",
+            "hora": "={{ $fromAI('hora', 'Hora del turno, formato HH:mm', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id_paciente",
+              "displayName": "id_paciente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "apellido",
+              "displayName": "apellido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "inicio",
+              "displayName": "inicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fin",
+              "displayName": "fin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        368
+      ],
+      "id": "4ec26df6-c785-4a8a-9f65-5b9c2729bf4e",
+      "name": "Reservar_turno"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_disponibilidad": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Turnos": {
+      "main": [
+        [
+          {
+            "node": "OK, JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Turnos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar_turnos_paciente": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eliminar_turno_calendario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelar_turno_airtable": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservar_turno": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Turnos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 120,
+    "availableInMCP": false
+  },
+  "versionId": "a4a5b2f3-994f-4a65-ba13-aab1295bb00a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e979c5104fcb92b2966e27e0d6eadd5cb7a56b9cf1c553ef693250b8cf44e99"
+  },
+  "nodeGroups": [],
+  "id": "gC2UNvcAZ037639x",
+  "tags": []
+}

@@ -1,0 +1,170 @@
+{
+  "name": "LOG - Trazabilidad",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "session_id"
+            },
+            {
+              "name": "worker"
+            },
+            {
+              "name": "parametros"
+            },
+            {
+              "name": "status"
+            },
+            {
+              "name": "respuesta"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1035613c-201a-48b6-97f8-0f61934fd856",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1y9XBZibvsaW4jhtnotUqXbAF9GX_VZI0X0I_6OjLWKc",
+          "mode": "list",
+          "cachedResultName": "Trazabilidad Clinica",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9XBZibvsaW4jhtnotUqXbAF9GX_VZI0X0I_6OjLWKc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9XBZibvsaW4jhtnotUqXbAF9GX_VZI0X0I_6OjLWKc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "FECHA": "={{ $now.setZone('America/Argentina/Buenos_Aires').toFormat('yyyy-MM-dd HH:mm:ss') }}",
+            "SESSION_ID": "={{ $json.session_id }}",
+            "WORKER": "={{ $json.worker }}",
+            "PARAMETROS": "={{ $json.parametros }}",
+            "STATUS": "={{ $json.status }}",
+            "RESPUESTA": "={{ $json.respuesta }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "FECHA",
+              "displayName": "FECHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SESSION_ID",
+              "displayName": "SESSION_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WORKER",
+              "displayName": "WORKER",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "PARAMETROS",
+              "displayName": "PARAMETROS",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "STATUS",
+              "displayName": "STATUS",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "RESPUESTA",
+              "displayName": "RESPUESTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9246588c-1ee2-4d8b-b877-bb9ff72c7b65",
+      "name": "Append row in sheet",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "dGIGQ5sFLAPffecm",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3e232e87-9f19-4f18-b126-93db0f68cd3e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e979c5104fcb92b2966e27e0d6eadd5cb7a56b9cf1c553ef693250b8cf44e99"
+  },
+  "nodeGroups": [],
+  "id": "9nbML0lQEDIj5S1A",
+  "tags": []
+}

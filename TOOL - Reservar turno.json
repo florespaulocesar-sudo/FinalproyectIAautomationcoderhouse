@@ -1,0 +1,366 @@
+{
+  "name": "TOOL - Reservar turno",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "id_paciente"
+            },
+            {
+              "name": "apellido"
+            },
+            {
+              "name": "nombre"
+            },
+            {
+              "name": "medio"
+            },
+            {
+              "name": "inicio"
+            },
+            {
+              "name": "fin"
+            },
+            {
+              "name": "fecha"
+            },
+            {
+              "name": "hora"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f47d426c-2192-46ca-801d-53905cad885b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "0459722ccaa1444e673bf297cd9685082125c3f18da8ee31a163f2c5e93860d5@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Turnos Clínica (demo)"
+        },
+        "start": "={{ $json.inicio }}",
+        "end": "={{ $json.fin }}",
+        "additionalFields": {
+          "summary": "=Turno {{ $json.id_paciente }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "0d25263f-2703-4161-9870-c397694be7b5",
+      "name": "Crear evento",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "SaW9rsSpjWJZcHgl",
+          "name": "Google Calendar account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appQrVAHRl8KoqBL5",
+          "mode": "list",
+          "cachedResultName": "TURNOS",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl5TdNme5E4rLnun",
+          "mode": "list",
+          "cachedResultName": "Table 1",
+          "cachedResultUrl": "https://airtable.com/appQrVAHRl8KoqBL5/tbl5TdNme5E4rLnun"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID TURNO": "={{ 'T-' + $now.toFormat('yyMMddHHmmss') }}",
+            "ID PACIENTE": "={{ $('When Executed by Another Workflow').first().json.id_paciente }}",
+            "APELLIDO": "={{ $('When Executed by Another Workflow').first().json.apellido }}",
+            "NOMBRE": "={{ $('When Executed by Another Workflow').first().json.nombre }}",
+            "FECHA_TURNO": "={{ $('When Executed by Another Workflow').first().json.fecha }}",
+            "HORA_TURNO": "={{ $('When Executed by Another Workflow').first().json.hora }}",
+            "ESTADO DEL TURNO": "CONFIRMADO",
+            "MEDIO": "={{ $('When Executed by Another Workflow').first().json.medio }}",
+            "EVENTO": "={{ $('Crear evento').first().json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID TURNO",
+              "displayName": "ID TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ID PACIENTE",
+              "displayName": "ID PACIENTE",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "APELLIDO",
+              "displayName": "APELLIDO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "NOMBRE",
+              "displayName": "NOMBRE",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "FECHA_TURNO",
+              "displayName": "FECHA_TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "HORA_TURNO",
+              "displayName": "HORA_TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ESTADO DEL TURNO",
+              "displayName": "ESTADO DEL TURNO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "CONFIRMADO",
+                  "value": "CONFIRMADO"
+                },
+                {
+                  "name": "CANCELADO",
+                  "value": "CANCELADO"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "MEDIO",
+              "displayName": "MEDIO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "chat_n8n",
+                  "value": "chat_n8n"
+                },
+                {
+                  "name": "whatsapp",
+                  "value": "whatsapp"
+                },
+                {
+                  "name": "telegram",
+                  "value": "telegram"
+                },
+                {
+                  "name": "gmail",
+                  "value": "gmail"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "EVENTO",
+              "displayName": "EVENTO",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        -96
+      ],
+      "id": "e5c352cb-e582-45ca-9ac9-f532c8b91531",
+      "name": "Create a record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "RBPdBV43rzlXZjzH",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{ \"status\": \"success\", \"data\": { \"fecha\": \"{{ $('When Executed by Another Workflow').first().json.fecha }}\", \"hora\": \"{{ $('When Executed by Another Workflow').first().json.hora }}\" } }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -112
+      ],
+      "id": "c0850621-2fbf-4b0a-b06b-9f5aaf6900b3",
+      "name": "OK"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{ \"status\": \"error\", \"message\": \"No se pudo reservar el turno.\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        64
+      ],
+      "id": "ce61165e-f6fe-4ce5-9fd2-eedc81822e81",
+      "name": "Error"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "id_paciente": "PAC-3FCB3F35D2",
+          "apellido": "PEREZ",
+          "nombre": "JUAN",
+          "medio": "chat_n8n",
+          "inicio": "2026-10-28T10:00:00-03:00",
+          "fin": "2026-10-28T10:30:00-03:00",
+          "fecha": "2026-10-28",
+          "hora": "10:00"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Crear evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear evento": {
+      "main": [
+        [
+          {
+            "node": "Create a record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a record": {
+      "main": [
+        [
+          {
+            "node": "OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d456b15d-7afc-45c4-be48-c98aea35b18c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e979c5104fcb92b2966e27e0d6eadd5cb7a56b9cf1c553ef693250b8cf44e99"
+  },
+  "nodeGroups": [],
+  "id": "bKYgmAfghxmMIHSo",
+  "tags": []
+}
